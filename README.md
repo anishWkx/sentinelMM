@@ -21,6 +21,12 @@ In development (`NODE_ENV=development` without `.env` bootstrap passwords), the 
 
 For production, copy `.env.example` to `.env` and provide strong `SESSION_SECRET`, `AUDIT_HMAC_KEY`, and `BOOTSTRAP_ADMIN_PASSWORD` values.
 
+### Docker Reviewer Access
+
+For Docker Compose, also configure `BOOTSTRAP_VIEWER_USERNAME=reviewer` and a strong `BOOTSTRAP_VIEWER_PASSWORD` (at least 12 characters) in `.env`. Compose bootstraps this account with the `Viewer` role, allowing reviewers to explore the simulation without Administrator privileges.
+
+Start the application with `docker compose up --build` and open `http://localhost:4000`. Sign in with the reviewer credentials configured in your local `.env`. Never commit `.env` or publish its passwords.
+
 ## Testing & Benchmarking
 
 ```bash
