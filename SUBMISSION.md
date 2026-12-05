@@ -2,8 +2,8 @@
 
 - **Candidate:** Anish Bhaktula | **Institution:** VIT-AP
 - **Roll Number:** `[VERIFY BEFORE SUBMISSION]`
-- **Repository URL:** `b9f279aa6db461d02cb7fc1a39edbd6c41855f14`
-- **Frozen Commit SHA:** `[PENDING GIT APPROVAL]`
+- **Repository URL:** https://github.com/anishWkx/sentinelMM
+- **Frozen Commit SHA:** `64b15c86daf0c2ad9ebb5164b0e605bb5273d2de`
 
 ---
 
