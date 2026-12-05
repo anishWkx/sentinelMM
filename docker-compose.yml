@@ -1,0 +1,27 @@
+services:
+  sentinel-mm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-mm
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "4000"
+      FRONTEND_ORIGIN: "http://localhost:4000"
+      SESSION_SECRET: "${SESSION_SECRET:?SESSION_SECRET must be set}"
+      AUDIT_HMAC_KEY: "${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY must be set}"
+      BOOTSTRAP_ADMIN_PASSWORD: "${BOOTSTRAP_ADMIN_PASSWORD:?BOOTSTRAP_ADMIN_PASSWORD must be set}"
+      LOG_LEVEL: info
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped

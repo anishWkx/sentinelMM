@@ -1,0 +1,76 @@
+{
+  "name": "sentinel-mm",
+  "version": "0.1.0",
+  "description": "SentinelMM — Adversarial Market-Making & Risk-Aware Execution Engine",
+  "private": true,
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./core": "./dist/core/index.js",
+    "./orderbook": "./dist/orderbook/index.js",
+    "./market": "./dist/market/index.js",
+    "./intelligence": "./dist/intelligence/index.js",
+    "./strategy": "./dist/strategy/index.js",
+    "./risk": "./dist/risk/index.js",
+    "./execution": "./dist/execution/index.js",
+    "./simulation": "./dist/simulation/index.js",
+    "./metrics": "./dist/metrics/index.js",
+    "./security": "./dist/security/index.js",
+    "./api": "./dist/api/index.js"
+  },
+  "engines": {
+    "node": ">=24.7.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "frontend"
+  ],
+  "overrides": {
+    "ws": "8.23.1"
+  },
+  "scripts": {
+    "build": "npm run typecheck && tsc -p tsconfig.build.json && npm run build --workspace=frontend",
+    "typecheck": "tsc --noEmit && tsc -p frontend/tsconfig.json --noEmit",
+    "lint": "eslint src tests frontend/src",
+    "test": "jest",
+    "test:unit": "jest tests/unit",
+    "test:integration": "jest tests/integration",
+    "test:invariant": "jest tests/invariant",
+    "test:adversarial": "jest tests/adversarial",
+    "test:performance": "jest tests/performance",
+    "test:security": "jest tests/security",
+    "dev": "tsx watch src/index.ts",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "start": "node dist/index.js",
+    "start:all": "npm run build && npm start",
+    "sim:benchmark": "tsx src/cli-benchmark.ts",
+    "audit:deps": "npm audit --audit-level=moderate"
+  },
+  "dependencies": {
+    "cookie-parser": "1.4.7",
+    "cors": "2.8.6",
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.3.0",
+    "socket.io": "4.8.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/cookie-parser": "1.4.10",
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/jest": "30.0.0",
+    "@types/node": "26.6.11",
+    "@types/supertest": "7.2.1",
+    "eslint": "10.16.0",
+    "fast-check": "4.11.0",
+    "jest": "30.5.2",
+    "supertest": "7.3.2",
+    "ts-jest": "29.4.15",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}
