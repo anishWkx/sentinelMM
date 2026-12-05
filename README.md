@@ -43,4 +43,4 @@ npm run sim:benchmark  # Historical [101..505] + fresh validation [701..705] ben
 ## Known Limitations
 - Simulates a single-instrument deterministic CLOB without hidden liquidity or stochastic network jitter.
 - External tournament API wire specifications are not assumed (`VenueAdapter` isolates the simulation venue).
-- Docker manifests ([Dockerfile](file:///Users/ani/SentinelMM/Dockerfile), [docker-compose.yml](file:///Users/ani/SentinelMM/docker-compose.yml)) could not be built locally because `docker` is not installed on the build host.
+- Docker validation: Successfully built the multi-stage production image and launched SentinelMM with Docker Compose on ARM64. Verified the healthy container, HTTP 200 response from `/api/health`, and hardened runtime configuration (non-root user, read-only filesystem, dropped capabilities, and resource limits).
