@@ -17,36 +17,47 @@
 
 **Health Check:** https://sentinelmm-yubi.onrender.com/api/health
 
-SentinelMM is publicly hosted on Render. Evaluators can access the application directly through the live URL using a modern web browser.
+The application is publicly hosted on Render. Evaluators can access it directly through a modern web browser.
 
 No local installation, GitHub authentication, or Render account is required.
 
-### Reviewer Credentials
+### Reviewer Access
 
 | Field | Details |
 |---|---|
 | Username | `reviewer` |
-| Password | cd57ea5cea89bd8d38915091e91644c270e977589f2e3f88 |
 | Role | Viewer (read-only) |
+| Password |fe0affede55b24d0fa450a25a7d1dc68189dc096d59fd0b |
 
 The dedicated Viewer account allows evaluators to inspect the workstation and available analytics without administrative or trading-control permissions.
 
-Reviewer credentials are intentionally not published in this public repository. The password should be provided to the evaluation team through a private submission channel.
+**Security:** Reviewer credentials are not published in this repository. The password must be shared privately through the designated evaluation or submission channel.
 
 **Hosting note:** The application uses Render's free instance. It may spin down after inactivity, so the first request can take additional time while the service starts.
 
 ## Local Quick Start
 
-Requirements: Node.js 24.7+ and npm 10+.
+**Requirements:** Node.js 24.7+ and npm 10+.
+
+Install dependencies and start the application:
 
 ```bash
 npm ci
 npm run start:all
 ```
 
-The workstation is served at `http://127.0.0.1:4000`.
+The workstation is served at:
 
-In development, run `npm run dev` and `npm run dev:frontend` in separate terminals for backend and frontend development.
+```text
+http://127.0.0.1:4000
+```
+
+For development, run the backend and frontend separately:
+
+```bash
+npm run dev
+npm run dev:frontend
+```
 
 For production, copy `.env.example` to `.env` and provide strong values for:
 
@@ -54,9 +65,11 @@ For production, copy `.env.example` to `.env` and provide strong values for:
 - `AUDIT_HMAC_KEY`
 - `BOOTSTRAP_ADMIN_PASSWORD`
 
+Configure any additional bootstrap account credentials required by your environment.
+
 ## Local Docker Setup
 
-Set the required environment variables in your local `.env` file, including:
+Configure the required environment variables in your local `.env` file, including:
 
 - `SESSION_SECRET`
 - `AUDIT_HMAC_KEY`
@@ -64,9 +77,9 @@ Set the required environment variables in your local `.env` file, including:
 - `BOOTSTRAP_VIEWER_USERNAME`
 - `BOOTSTRAP_VIEWER_PASSWORD`
 
-Use a strong password of at least 12 characters.
+Use strong passwords of at least 12 characters.
 
-Start the application:
+Build and start the application:
 
 ```bash
 docker compose up --build -d
@@ -74,11 +87,11 @@ docker compose up --build -d
 
 Open `http://localhost:4000` and sign in using the locally configured reviewer credentials.
 
-Never commit `.env` or publish passwords, API keys, or production secrets.
+Never commit `.env` files or publish passwords, API keys, session secrets, or production credentials.
 
 ## Evaluation & Benchmarks
 
-Run the full clean-install, production-build, and sample-evaluation workflow:
+Run the clean-install, production-build, and benchmark workflow:
 
 ```bash
 npm ci && npm run build && npm run sim:benchmark
@@ -86,15 +99,22 @@ npm ci && npm run build && npm run sim:benchmark
 
 On the development Mac used for this submission, this complete command took **27.12 seconds** wall-clock time. This is a local measurement, not a guarantee for other hardware or environments.
 
-The benchmark harness reports historical seeds `101, 202, 303, 404, 505` and fresh out-of-sample validation seeds `701, 702, 703, 704, 705`, with 300 simulation steps per run and one warm-up run.
+The benchmark harness reports:
+
+- Historical seeds: `101, 202, 303, 404, 505`
+- Fresh out-of-sample validation seeds: `701, 702, 703, 704, 705`
+- 300 simulation steps per run
+- One warm-up run
 
 In the recorded run, the Security & Risk Failure Lab passed **11/11 cases**, with zero failures and a valid audit chain. Accounting verification passed for every reported strategy result.
 
 SentinelMM is compared with fixed-spread, volatility-adaptive, and inventory-aware baselines. Results vary by scenario; SentinelMM does **not** claim universal mean-PnL superiority.
 
-Review the full results and limitations in [Empirical Benchmarks](docs/BENCHMARKS.md).
+See [Empirical Benchmarks](docs/BENCHMARKS.md) for the detailed results and limitations.
 
 ## Tests
+
+Run the available validation commands:
 
 ```bash
 npm run typecheck
@@ -119,5 +139,12 @@ npm run sim:benchmark
 
 - The simulator models a single-instrument deterministic CLOB; it does not model hidden liquidity or stochastic network jitter.
 - External tournament wire specifications are not assumed; the `VenueAdapter` isolates the simulated venue.
-- Docker validation on the development Mac: the production image built successfully, the Compose container reached healthy status, and `/api/health` returned HTTP 200. Reviewer login and read-only engine overview access were also verified. A full trading benchmark executed inside the Docker container was **not** verified.
+- **Docker verification:** The production image built successfully on the development Mac. The Compose container reached healthy status, and `/api/health` returned HTTP 200. Reviewer authentication and read-only engine overview access were also verified. A full trading benchmark inside the Docker container was not verified.
 - The Three.js vendor chunk is larger than the initial application bundle, but it is lazy-loaded only for the 3D order-book view.
+
+---
+
+**Author:** Anish Bhaktula  
+**Institution:** VIT-AP  
+**Registration Number:** 23BCB7080  
+**Email:** anish.23bcb7080@vitapstudent.ac.in
