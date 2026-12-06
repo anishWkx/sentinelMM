@@ -1,52 +1,78 @@
 # SENTINELMM — Adversarial Market-Making & Risk-Aware Execution Engine
 
-**SentinelMM** (`QUANTITATIVE SYSTEMS`) is a deterministic, risk-gated, security-hardened market-making engine and quantitative workstation built in strict TypeScript, Node.js, Express, Socket.IO, React, Vite, and Three.js.
+**SentinelMM** is a deterministic, risk-gated market-making engine and quantitative workstation built with strict TypeScript, Node.js, Express, Socket.IO, React, Vite, and Three.js.
 
 ## Key Capabilities
-- **Exact Financial Precision:** Integer `PriceTicks`, `QtyLots`, and `LedgerUnits` (`1 tick-lot = 10,000` units) with `BigInt` overflow protection and exact FIFO lot reconciliation.
-- **Deterministic CLOB & Execution:** Price-time priority `OrderBook`, `MatchingEngine` with self-trade prevention, immutable order lifecycle, idempotent execution deduplication, and `VenueAdapter` protocol boundary.
-- **Causal Market Intelligence & Quoting:** Microprice + OBI fair value, volume-damped `OrderFlowTracker`, EWMA volatility with warm-up floor, regime classification, Avellaneda–Stoikov inventory skew, non-overlapping bounded spread control (`<= 2.25x` vol spread + cost-aware fee floor), and `ToxicityDetector` with dual-threshold hysteresis + post-fill markouts.
-- **Independent Risk Guardian & Private Capability Boundary:** Atomic pre-trade exposure reservations, fail-closed checks, protected Administrator-only risk limits, independent Kill Switch, and a private `#activeGrants` `WeakMap` capability store issuing single-use, expiring, engine-bound `ExecutionAuthorization` handles (no public minting API).
-- **Sentinel Shield Security:** Native Argon2id auth, opaque `HttpOnly; SameSite=Strict` sessions, CSRF validation, 4-role RBAC (`Administrator`, `Operator`, `Analyst`, `Viewer`), Helmet CSP, rate limits, Socket.IO auth/RBAC, HMAC-chained `AuditLog`, signed replay verification, and an executable **Security & Risk Failure Lab**.
-- **Burgundy & Champagne Workstation:** 11 lazy-loaded live views (`17.80 kB` entry JS / `5.96 kB` gzipped), interactive crosshair 2D SVG charts, and a lazy-loaded Three.js 3D order-book liquidity landscape.
 
-## Quick Start (One-Command Run)
+- **Exact Financial Precision:** Integer `PriceTicks`, `QtyLots`, and `LedgerUnits` (`1 tick-lot = 10,000` units), BigInt overflow protection, and exact FIFO lot reconciliation.
+- **Deterministic CLOB & Execution:** Price-time priority order book, self-trade prevention, immutable order lifecycle, idempotent execution deduplication, and a `VenueAdapter` protocol boundary.
+- **Market Intelligence & Quoting:** Microprice and order-book imbalance fair value, volume-damped order-flow tracking, EWMA volatility, regime classification, inventory skew, bounded spread control, and toxicity detection.
+- **Independent Risk Guardian:** Atomic pre-trade exposure reservations, fail-closed checks, protected risk limits, independent kill switch, and single-use, expiring, engine-bound execution authorization handles.
+- **Sentinel Shield Security:** Argon2id authentication, opaque HttpOnly sessions, CSRF validation, four-role RBAC, Helmet CSP, rate limits, Socket.IO authorization, HMAC-chained audit logging, signed replay verification, and an executable Security & Risk Failure Lab.
+- **Quantitative Workstation:** Lazy-loaded live views, interactive 2D charts, and a Three.js 3D order-book liquidity landscape.
+
+## Quick Start
+
+Requirements: Node.js 24.7+ and npm 10+.
 
 ```bash
-npm install
+npm ci
 npm run start:all
 ```
 
-In development (`NODE_ENV=development` without `.env` bootstrap passwords), the server prints one-time CSPRNG credentials for `admin`, `operator`, `analyst`, and `viewer` to stdout at startup, and serves the built UI at `http://127.0.0.1:4000` (or Vite dev proxy at `http://localhost:5173` via `npm run dev` + `npm run dev:frontend`).
+The workstation is served at `http://127.0.0.1:4000`. In development, run `npm run dev` and `npm run dev:frontend` in separate terminals for backend and frontend development.
 
-For production, copy `.env.example` to `.env` and provide strong `SESSION_SECRET`, `AUDIT_HMAC_KEY`, and `BOOTSTRAP_ADMIN_PASSWORD` values.
+For production, copy `.env.example` to `.env` and provide strong values for `SESSION_SECRET`, `AUDIT_HMAC_KEY`, and `BOOTSTRAP_ADMIN_PASSWORD`.
 
 ### Docker Reviewer Access
 
-For Docker Compose, also configure `BOOTSTRAP_VIEWER_USERNAME=reviewer` and a strong `BOOTSTRAP_VIEWER_PASSWORD` (at least 12 characters) in `.env`. Compose bootstraps this account with the `Viewer` role, allowing reviewers to explore the simulation without Administrator privileges.
-
-Start the application with `docker compose up --build` and open `http://localhost:4000`. Sign in with the reviewer credentials configured in your local `.env`. Never commit `.env` or publish its passwords.
-
-## Testing & Benchmarking
+Set `BOOTSTRAP_VIEWER_USERNAME=reviewer` and a strong `BOOTSTRAP_VIEWER_PASSWORD` (at least 12 characters) in your local `.env`. Docker Compose bootstraps this account with the read-only `Viewer` role.
 
 ```bash
-npm run typecheck      # Strict TypeScript check (backend + frontend)
-npm run lint           # ESLint (forbids explicit any)
-npm test               # Full Jest suite (unit, invariant, adversarial, security, performance, integration)
-npm run sim:benchmark  # Historical [101..505] + fresh validation [701..705] benchmarks + Failure Lab
+docker compose up --build -d
+```
+
+Open `http://localhost:4000` and sign in using the reviewer credentials configured in your local `.env`. Never commit `.env` or share its passwords. The Viewer role provides read-only access; it does not bypass authentication.
+
+## Evaluation & Benchmarks
+
+Run the full clean-install, production-build, and sample-evaluation workflow:
+
+```bash
+npm ci && npm run build && npm run sim:benchmark
+```
+
+On the development Mac used for this submission, this complete command took **27.12 seconds** wall-clock time. This is a local measurement, not a guarantee for other hardware or environments.
+
+The benchmark harness reports historical seeds `101, 202, 303, 404, 505` and fresh out-of-sample validation seeds `701, 702, 703, 704, 705`, with 300 simulation steps per run and one warm-up run. In the recorded run, the Security & Risk Failure Lab passed **11/11 cases**, with zero failures and a valid audit chain. Accounting verification passed for every reported strategy result.
+
+SentinelMM is compared with fixed-spread, volatility-adaptive, and inventory-aware baselines. Results vary by scenario; SentinelMM does **not** claim universal mean-PnL superiority. Review the full results and limitations in [Empirical Benchmarks](docs/BENCHMARKS.md).
+
+## Tests
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run sim:benchmark
 ```
 
 ## Documentation
-- [Architecture](file:///Users/ani/SentinelMM/docs/ARCHITECTURE.md)
-- [Quantitative Model](file:///Users/ani/SentinelMM/docs/QUANTITATIVE_MODEL.md)
-- [Risk Model](file:///Users/ani/SentinelMM/docs/RISK_MODEL.md)
-- [Security Architecture](file:///Users/ani/SentinelMM/docs/SECURITY.md)
-- [Threat Model (STRIDE)](file:///Users/ani/SentinelMM/docs/THREAT_MODEL.md)
-- [Testing Matrix](file:///Users/ani/SentinelMM/docs/TESTING.md)
-- [Empirical Benchmarks](file:///Users/ani/SentinelMM/docs/BENCHMARKS.md)
-- [Engineering Audit](file:///Users/ani/SentinelMM/docs/ENGINEERING_AUDIT.md)
 
-## Known Limitations
-- Simulates a single-instrument deterministic CLOB without hidden liquidity or stochastic network jitter.
-- External tournament API wire specifications are not assumed (`VenueAdapter` isolates the simulation venue).
-- Docker validation: Successfully built the multi-stage production image and launched SentinelMM with Docker Compose on ARM64. Verified the healthy container, HTTP 200 response from `/api/health`, and hardened runtime configuration (non-root user, read-only filesystem, dropped capabilities, and resource limits).
+- [Architecture](docs/ARCHITECTURE.md)
+- [Quantitative Model](docs/QUANTITATIVE_MODEL.md)
+- [Risk Model](docs/RISK_MODEL.md)
+- [Security Architecture](docs/SECURITY.md)
+- [Threat Model (STRIDE)](docs/THREAT_MODEL.md)
+- [Testing Matrix](docs/TESTING.md)
+- [Empirical Benchmarks](docs/BENCHMARKS.md)
+- [Engineering Audit](docs/ENGINEERING_AUDIT.md)
+- [Assignment Submission](SUBMISSION.md)
+
+## Known Limitations & Verification Scope
+
+- The simulator models a single-instrument deterministic CLOB; it does not model hidden liquidity or stochastic network jitter.
+- External tournament wire specifications are not assumed; the `VenueAdapter` isolates the simulated venue.
+- Docker validation on the development Mac: the production image built successfully, the Compose container reached healthy status, and `/api/health` returned HTTP 200. Reviewer login and read-only engine overview access were also verified. A full trading benchmark executed inside the Docker container was **not** verified.
+- The Three.js vendor chunk is larger than the initial application bundle, but it is lazy-loaded only for the 3D order-book view.
+
