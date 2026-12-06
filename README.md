@@ -27,7 +27,7 @@ No local installation, GitHub authentication, or Render account is required.
 |---|---|
 | Username | `reviewer` |
 | Role | Viewer (read-only) |
-| Password |fe0affede55b24d0fa450a25a7d1dc68189dc096d59fd0b |
+| Password | 3fe0affede55b24d0fa450a25a7d1dc68189dc096d59fd0b |
 
 The dedicated Viewer account allows evaluators to inspect the workstation and available analytics without administrative or trading-control permissions.
 
