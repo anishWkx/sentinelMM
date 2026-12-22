@@ -119,6 +119,24 @@ export function rejectParameterPollution(req: Request, _res: Response, next: Nex
   next();
 }
 
+export function optionalAuth(authService: AuthService) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const authReq = req as AuthenticatedRequest;
+    const cookies = req.cookies as Record<string, unknown> | undefined;
+    const rawToken = typeof cookies?.[SESSION_COOKIE_NAME] === 'string'
+      ? (cookies[SESSION_COOKIE_NAME] as string)
+      : undefined;
+
+    if (rawToken !== undefined) {
+      const session = authService.authenticateToken(rawToken);
+      if (session !== null) {
+        authReq.session = session;
+      }
+    }
+    next();
+  };
+}
+
 export function requireAuth(authService: AuthService, auditLog: AuditLog) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const authReq = req as AuthenticatedRequest;

@@ -3,17 +3,24 @@ import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { api } from '../services/api';
 import type { AuthSessionState, FailureLabRunReport, SecurityStatusPayload } from '../types/engine';
 
-export const SecurityIntegrityPage: React.FC<{ readonly session: AuthSessionState }> = ({
+interface SecurityIntegrityPageProps {
+  readonly session: AuthSessionState | null;
+  readonly onRequireSignIn: (reason: string) => void;
+}
+
+export const SecurityIntegrityPage: React.FC<SecurityIntegrityPageProps> = ({
   session,
+  onRequireSignIn,
 }) => {
   const [secStatus, setSecStatus] = useState<SecurityStatusPayload | null>(null);
   const [labReport, setLabReport] = useState<FailureLabRunReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runningLab, setRunningLab] = useState(false);
 
-  const canReadSecurity = session.permissions.includes('security:read');
-  const canRunLab = session.permissions.includes('failurelab:run');
-  const canManageUsers = session.permissions.includes('users:manage');
+  const isGuest = session === null;
+  const canReadSecurity = session?.permissions.includes('security:read') ?? false;
+  const canRunLab = session?.permissions.includes('failurelab:run') ?? false;
+  const canManageUsers = session?.permissions.includes('users:manage') ?? false;
 
   const refresh = async () => {
     if (!canReadSecurity) return;
@@ -29,10 +36,22 @@ export const SecurityIntegrityPage: React.FC<{ readonly session: AuthSessionStat
   };
 
   useEffect(() => {
+    if (!canReadSecurity) {
+      setSecStatus(null);
+      setLabReport(null);
+      setError(null);
+      return;
+    }
     void refresh();
   }, [canReadSecurity]);
 
   const handleRunFailureLab = async () => {
+    if (isGuest) {
+      onRequireSignIn(
+        'Sign in with an Operator or Administrator account to run security failure tests.',
+      );
+      return;
+    }
     setError(null);
     setRunningLab(true);
     try {
@@ -74,7 +93,8 @@ export const SecurityIntegrityPage: React.FC<{ readonly session: AuthSessionStat
             type="button"
             className="btn btn-primary"
             onClick={handleRunFailureLab}
-            disabled={!canRunLab || runningLab}
+            disabled={!isGuest && (!canRunLab || runningLab)}
+            title={isGuest ? 'Sign in required' : undefined}
           >
             {runningLab ? 'Running Injections...' : 'Execute Failure Lab Suite'}
           </button>
@@ -138,12 +158,39 @@ export const SecurityIntegrityPage: React.FC<{ readonly session: AuthSessionStat
           </div>
         ) : (
           <div style={{ color: 'var(--text-secondary)' }}>
-            {canRunLab
-              ? 'Click "Execute Failure Lab Suite" to run live security and risk failure injections.'
-              : 'Your current role does not permit executing Failure Lab injections.'}
+            {isGuest
+              ? 'Public guest view. Sign in to run Failure Lab injections or view security telemetry.'
+              : canRunLab
+                ? 'Click "Execute Failure Lab Suite" to run live security and risk failure injections.'
+                : 'Your current role does not permit executing Failure Lab injections.'}
           </div>
         )}
       </div>
+
+      {isGuest && (
+        <div className="panel">
+          <div className="panel-header">
+            <h3 className="panel-title">Protected Security & Session Telemetry</h3>
+            <span className="badge badge-guest">SIGN IN REQUIRED</span>
+          </div>
+          <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            Active authenticated sessions, failed login counts, private HMAC-chained audit logs,
+            and session revocation controls are restricted to authenticated Analyst and Administrator
+            accounts.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              onRequireSignIn(
+                'Sign in with an Analyst or Administrator account to inspect security and session records.',
+              )
+            }
+          >
+            Sign In to Access Security Console
+          </button>
+        </div>
+      )}
 
       {canReadSecurity && secStatus !== null && (
         <>

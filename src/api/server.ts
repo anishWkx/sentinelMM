@@ -10,7 +10,7 @@ import {
   StrategyConfigSchema,
 } from '../core/config';
 import { toPublicError } from '../core/errors';
-import { getPermissionsForRole } from '../security/policies/rbac';
+import { getPermissionsForRole, hasPermission } from '../security/policies/rbac';
 import {
   SESSION_COOKIE_NAME,
   correlationMiddleware,
@@ -18,6 +18,7 @@ import {
   createCorsMiddleware,
   createHelmetMiddleware,
   getAllowedOrigins,
+  optionalAuth,
   rejectParameterPollution,
   requireAuth,
   requirePermission,
@@ -26,6 +27,8 @@ import {
   type AuthenticatedRequest,
 } from '../security/middleware/http-security';
 import {
+  AUTH_TELEMETRY_ROOM,
+  GUEST_TELEMETRY_ROOM,
   configureSocketSecurity,
   validateSocketAction,
   type AuthenticatedSocket,
@@ -178,26 +181,43 @@ export function createSentinelServer(runtime: EngineRuntime): CreatedServer {
     });
   });
 
-  // Protected engine & market endpoints
-  app.get('/api/engine/overview', authGate, requirePermission('system:read', auditLog), (_req, res) => {
-    res.json(runtime.getOverviewPayload());
+  // Public read-only demo engine endpoints (sanitized, explicitly allowlisted payloads).
+  // Protected replay, audit, security, user, and all state-changing endpoints stay behind authGate.
+  app.get('/api/engine/overview', optionalAuth(authService), (req, res) => {
+    const session = (req as AuthenticatedRequest).session;
+    if (session !== undefined && hasPermission(session.role, 'system:read')) {
+      res.json(runtime.getOverviewPayload());
+      return;
+    }
+    res.json(runtime.getPublicOverviewPayload());
   });
 
-  app.get('/api/engine/orders', authGate, requirePermission('system:read', auditLog), (_req, res) => {
-    const full = runtime.getFullLatestResult();
-    res.json({
-      orders: full.orders,
-      fillMetrics: full.fillMetrics,
-    });
+  app.get('/api/engine/orders', optionalAuth(authService), (req, res) => {
+    const session = (req as AuthenticatedRequest).session;
+    if (session !== undefined && hasPermission(session.role, 'system:read')) {
+      const full = runtime.getFullLatestResult();
+      res.json({
+        orders: full.orders,
+        fillMetrics: full.fillMetrics,
+      });
+      return;
+    }
+    res.json(runtime.getPublicOrdersPayload());
   });
 
-  app.get('/api/engine/decisions', authGate, requirePermission('analytics:read', auditLog), (_req, res) => {
-    const full = runtime.getFullLatestResult();
-    res.json({
-      decisions: full.recentDecisions,
-    });
+  app.get('/api/engine/decisions', optionalAuth(authService), (req, res) => {
+    const session = (req as AuthenticatedRequest).session;
+    if (session !== undefined && hasPermission(session.role, 'analytics:read')) {
+      const full = runtime.getFullLatestResult();
+      res.json({
+        decisions: full.recentDecisions,
+      });
+      return;
+    }
+    res.json(runtime.getPublicDecisionsPayload());
   });
 
+  // Protected replay endpoints (signed bundle includes latent fundamental path & HMAC signature)
   app.get('/api/engine/replay', authGate, requirePermission('analytics:read', auditLog), (_req, res) => {
     const full = runtime.getFullLatestResult();
     res.json({
@@ -281,9 +301,14 @@ export function createSentinelServer(runtime: EngineRuntime): CreatedServer {
     );
   });
 
-  // Benchmarks
-  app.get('/api/benchmarks/latest', authGate, requirePermission('analytics:read', auditLog), (_req, res) => {
-    res.json({ report: runtime.getLatestBenchmark() });
+  // Benchmarks (latest aggregate stats are sanitized for guests; authenticated analytics:read keeps full report)
+  app.get('/api/benchmarks/latest', optionalAuth(authService), (req, res) => {
+    const session = (req as AuthenticatedRequest).session;
+    if (session !== undefined && hasPermission(session.role, 'analytics:read')) {
+      res.json({ report: runtime.getLatestBenchmark() });
+      return;
+    }
+    res.json({ report: runtime.getPublicLatestBenchmark() });
   });
 
   app.post(
@@ -489,15 +514,22 @@ export function createSentinelServer(runtime: EngineRuntime): CreatedServer {
     maxHttpBufferSize: 16_384,
   });
 
-  const wsOpts = configureSocketSecurity(io, authService, auditLog);
+  const wsOpts = configureSocketSecurity(io, authService, auditLog, { allowGuest: true });
 
   const unsubscribe = runtime.onStateChange((payload) => {
-    io.emit('engine:state', payload);
+    io.to(AUTH_TELEMETRY_ROOM).emit('engine:state', payload);
+    io.to(GUEST_TELEMETRY_ROOM).emit('engine:state', runtime.toPublicOverviewPayload(payload));
   });
 
   io.on('connection', (socket) => {
     const authSock = socket as AuthenticatedSocket;
-    socket.emit('engine:state', runtime.getOverviewPayload());
+    if (authSock.data.isGuest === true) {
+      void socket.join(GUEST_TELEMETRY_ROOM);
+      socket.emit('engine:state', runtime.getPublicOverviewPayload());
+    } else {
+      void socket.join(AUTH_TELEMETRY_ROOM);
+      socket.emit('engine:state', runtime.getOverviewPayload());
+    }
 
     socket.on('simulation:command', (payload: unknown, ack?: (resp: unknown) => void) => {
       try {

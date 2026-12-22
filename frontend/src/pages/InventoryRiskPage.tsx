@@ -5,14 +5,16 @@ import type { AuthSessionState, EngineStatePayload } from '../types/engine';
 
 interface InventoryRiskPageProps {
   readonly state: EngineStatePayload;
-  readonly session: AuthSessionState;
+  readonly session: AuthSessionState | null;
   readonly onRefresh: () => void;
+  readonly onRequireSignIn: (reason: string) => void;
 }
 
 export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
   state,
   session,
   onRefresh,
+  onRequireSignIn,
 }) => {
   const [reason, setReason] = useState('Operator risk intervention');
   const [confirmText, setConfirmText] = useState('');
@@ -22,10 +24,17 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
   const { riskStatus, drawdown, pnl, equityCurve } = state.result;
   const latestEq = equityCurve[equityCurve.length - 1];
   const inv = latestEq?.inventoryLots ?? 0;
-  const canKill = session.permissions.includes('killswitch:activate');
-  const canReset = session.permissions.includes('killswitch:reset');
+  const isGuest = session === null;
+  const canKill = session?.permissions.includes('killswitch:activate') ?? false;
+  const canReset = session?.permissions.includes('killswitch:reset') ?? false;
 
   const handleActivate = async () => {
+    if (isGuest) {
+      onRequireSignIn(
+        'Sign in with an Operator or Administrator account to activate the kill switch.',
+      );
+      return;
+    }
     setError(null);
     setFeedback(null);
     try {
@@ -38,6 +47,10 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
   };
 
   const handleReset = async () => {
+    if (isGuest) {
+      onRequireSignIn('Sign in with an Administrator account to reset the kill switch.');
+      return;
+    }
     setError(null);
     setFeedback(null);
     try {
@@ -66,7 +79,9 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
         <div className="kpi-box">
           <div className="editorial-label">Current Inventory</div>
           <div className="kpi-value">
-            {inv} / ±{state.riskConfig.maxInventoryLots} lots
+            {state.riskConfig !== undefined
+              ? `${inv} / ±${state.riskConfig.maxInventoryLots} lots`
+              : `${inv} lots`}
           </div>
         </div>
         <div className="kpi-box">
@@ -116,6 +131,11 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
           )}
 
           <div className="stack">
+            {isGuest && (
+              <div className="alert-banner guest-lock-banner">
+                Read-only guest view. Sign in to operate emergency kill switch controls.
+              </div>
+            )}
             <div className="form-field">
               <label className="editorial-label" htmlFor="ks-reason">
                 Activation Reason
@@ -125,14 +145,15 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
                 className="input"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                disabled={!canKill || state.killSwitch.active}
+                disabled={isGuest || !canKill || state.killSwitch.active}
               />
             </div>
             <button
               type="button"
               className="btn btn-danger"
               onClick={handleActivate}
-              disabled={!canKill || state.killSwitch.active}
+              disabled={!isGuest && (!canKill || state.killSwitch.active)}
+              title={isGuest ? 'Sign in required' : undefined}
             >
               Activate Kill Switch
             </button>
@@ -145,7 +166,7 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
                   placeholder="Enter CONFIRM_KILL_SWITCH_RESET"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  disabled={!canReset || !state.killSwitch.active}
+                  disabled={isGuest || !canReset || !state.killSwitch.active}
                 />
               </div>
               <button
@@ -153,7 +174,8 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
                 className="btn"
                 style={{ marginTop: 8 }}
                 onClick={handleReset}
-                disabled={!canReset || !state.killSwitch.active}
+                disabled={!isGuest && (!canReset || !state.killSwitch.active)}
+                title={isGuest ? 'Sign in required' : undefined}
               >
                 Authorized Reset
               </button>
@@ -163,83 +185,114 @@ export const InventoryRiskPage: React.FC<InventoryRiskPageProps> = ({
 
         <div className="panel">
           <div className="panel-header">
-            <h3 className="panel-title">Protected Risk Limits (Read-Only View)</h3>
-            <span className="editorial-label">Immutable from Strategy</span>
+            <h3 className="panel-title">Protected Risk Limits</h3>
+            <span className="editorial-label">
+              {state.riskConfig !== undefined ? 'Immutable from Strategy' : 'Sign In Required'}
+            </span>
           </div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <tbody>
-                <tr>
-                  <td>Max Inventory</td>
-                  <td>±{state.riskConfig.maxInventoryLots} lots</td>
-                </tr>
-                <tr>
-                  <td>Max Order Qty</td>
-                  <td>{state.riskConfig.maxOrderQtyLots} lots</td>
-                </tr>
-                <tr>
-                  <td>Max Order Notional</td>
-                  <td>{state.riskConfig.maxOrderNotionalTickLots.toLocaleString()} tick-lots</td>
-                </tr>
-                <tr>
-                  <td>Max Outstanding Orders</td>
-                  <td>{state.riskConfig.maxOutstandingOrders}</td>
-                </tr>
-                <tr>
-                  <td>Max Order Rate</td>
-                  <td>
-                    {state.riskConfig.maxOrdersPerWindow} / {state.riskConfig.orderRateWindowMs}ms
-                  </td>
-                </tr>
-                <tr>
-                  <td>Max Session Loss</td>
-                  <td>{(state.riskConfig.maxSessionLossLedgerUnits / 10_000).toFixed(0)} tick-lots</td>
-                </tr>
-                <tr>
-                  <td>Max Drawdown</td>
-                  <td>{(state.riskConfig.maxDrawdownLedgerUnits / 10_000).toFixed(0)} tick-lots</td>
-                </tr>
-                <tr>
-                  <td>Max Market Data Stale</td>
-                  <td>{state.riskConfig.maxMarketDataStaleMs} ms</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          {state.riskConfig === undefined ? (
+            <div className="stack">
+              <div className="alert-banner guest-lock-banner">
+                Protected operational risk limits (inventory, order notional, loss, drawdown, and
+                rate thresholds) are hidden in public demo mode.
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() =>
+                  onRequireSignIn('Sign in to view protected Risk Guardian operational limits.')
+                }
+              >
+                Sign In to View Limits
+              </button>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <tbody>
+                  <tr>
+                    <td>Max Inventory</td>
+                    <td>±{state.riskConfig.maxInventoryLots} lots</td>
+                  </tr>
+                  <tr>
+                    <td>Max Order Qty</td>
+                    <td>{state.riskConfig.maxOrderQtyLots} lots</td>
+                  </tr>
+                  <tr>
+                    <td>Max Order Notional</td>
+                    <td>{state.riskConfig.maxOrderNotionalTickLots.toLocaleString()} tick-lots</td>
+                  </tr>
+                  <tr>
+                    <td>Max Outstanding Orders</td>
+                    <td>{state.riskConfig.maxOutstandingOrders}</td>
+                  </tr>
+                  <tr>
+                    <td>Max Order Rate</td>
+                    <td>
+                      {state.riskConfig.maxOrdersPerWindow} / {state.riskConfig.orderRateWindowMs}ms
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Max Session Loss</td>
+                    <td>{(state.riskConfig.maxSessionLossLedgerUnits / 10_000).toFixed(0)} tick-lots</td>
+                  </tr>
+                  <tr>
+                    <td>Max Drawdown</td>
+                    <td>{(state.riskConfig.maxDrawdownLedgerUnits / 10_000).toFixed(0)} tick-lots</td>
+                  </tr>
+                  <tr>
+                    <td>Max Market Data Stale</td>
+                    <td>{state.riskConfig.maxMarketDataStaleMs} ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="panel">
         <div className="panel-header">
           <h3 className="panel-title">Recent Risk Rejections</h3>
-          <span className="editorial-label">{riskStatus.recentRejections.length} recorded</span>
+          <span className="editorial-label">
+            {riskStatus.recentRejections !== undefined
+              ? `${riskStatus.recentRejections.length} recorded`
+              : `${riskStatus.rejectionCount ?? 0} total recorded`}
+          </span>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Timestamp</th>
-                <th>Rejection Reasons</th>
-              </tr>
-            </thead>
-            <tbody>
-              {riskStatus.recentRejections.length === 0 ? (
+        {riskStatus.recentRejections === undefined ? (
+          <div style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            Detailed pre-trade rejection records are restricted to authenticated sessions.
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <td colSpan={2} style={{ color: 'var(--text-secondary)' }}>
-                    Zero pre-trade rejections in current run.
-                  </td>
+                  <th>Timestamp</th>
+                  <th>Rejection Reasons</th>
                 </tr>
-              ) : (
-                riskStatus.recentRejections.slice(-20).reverse().map((r, i) => (
-                  <tr key={`${r.timestamp}-${i}`}>
-                    <td>{new Date(r.timestamp).toISOString()}</td>
-                    <td className="neg">{r.reasons.join(' | ')}</td>
+              </thead>
+              <tbody>
+                {riskStatus.recentRejections.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} style={{ color: 'var(--text-secondary)' }}>
+                      Zero pre-trade rejections in current run.
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  riskStatus.recentRejections.slice(-20).reverse().map((r, i) => (
+                    <tr key={`${r.timestamp}-${i}`}>
+                      <td>{new Date(r.timestamp).toISOString()}</td>
+                      <td className="neg">{r.reasons.join(' | ')}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

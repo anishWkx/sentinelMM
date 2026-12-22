@@ -24,18 +24,22 @@ const STRATEGIES = [
 
 interface AdversarialLabPageProps {
   readonly state: EngineStatePayload;
-  readonly session: AuthSessionState;
+  readonly session: AuthSessionState | null;
   readonly onUpdated: (next: EngineStatePayload) => void;
+  readonly onRequireSignIn: (reason: string) => void;
 }
 
 export const AdversarialLabPage: React.FC<AdversarialLabPageProps> = ({
   state,
   session,
   onUpdated,
+  onRequireSignIn,
 }) => {
   const [scenario, setScenario] = useState(state.result.config.scenario);
   const [strategy, setStrategy] = useState(state.result.config.strategy);
-  const [seed, setSeed] = useState(Number(state.result.config.seed) || 2026);
+  const [seed, setSeed] = useState(
+    state.result.config.seed !== undefined ? Number(state.result.config.seed) || 2026 : 2026,
+  );
   const [steps, setSteps] = useState(300);
   const [volScale, setVolScale] = useState(1.2);
   const [liqScale, setLiqScale] = useState(1.0);
@@ -44,9 +48,18 @@ export const AdversarialLabPage: React.FC<AdversarialLabPageProps> = ({
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canRun = session.permissions.includes('simulation:control');
+  const isGuest = session === null;
+  const canRun = session?.permissions.includes('simulation:control') ?? false;
 
   const handleRun = async (live: boolean) => {
+    if (isGuest) {
+      onRequireSignIn(
+        live
+          ? 'Sign in with an Operator or Administrator account to start live simulation playback.'
+          : 'Sign in with an Operator or Administrator account to run a new simulation.',
+      );
+      return;
+    }
     setError(null);
     setRunning(true);
     try {
@@ -177,7 +190,8 @@ export const AdversarialLabPage: React.FC<AdversarialLabPageProps> = ({
             type="button"
             className="btn btn-primary"
             onClick={() => void handleRun(false)}
-            disabled={!canRun || running}
+            disabled={!isGuest && (!canRun || running)}
+            title={isGuest ? 'Sign in required' : undefined}
           >
             {running ? 'Executing...' : 'Execute Deterministic Run'}
           </button>
@@ -185,7 +199,8 @@ export const AdversarialLabPage: React.FC<AdversarialLabPageProps> = ({
             type="button"
             className="btn"
             onClick={() => void handleRun(true)}
-            disabled={!canRun || running || state.killSwitch.active}
+            disabled={!isGuest && (!canRun || running || state.killSwitch.active)}
+            title={isGuest ? 'Sign in required' : undefined}
           >
             Stream Live Playback
           </button>
@@ -195,7 +210,11 @@ export const AdversarialLabPage: React.FC<AdversarialLabPageProps> = ({
       <div className="panel">
         <div className="panel-header">
           <h3 className="panel-title">Active Scenario Outcome ({state.result.simulationId})</h3>
-          <span className="badge badge-champagne">Seed: {state.result.config.seed}</span>
+          <span className="badge badge-champagne">
+            {state.result.config.seed !== undefined
+              ? `Seed: ${state.result.config.seed}`
+              : 'Public Demo'}
+          </span>
         </div>
         <div className="grid-kpi">
           <div className="kpi-box">

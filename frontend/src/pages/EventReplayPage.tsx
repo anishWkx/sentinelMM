@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { api } from '../services/api';
-import type { SignedReplayBundle } from '../types/engine';
+import type { AuthSessionState, SignedReplayBundle } from '../types/engine';
 
-export const EventReplayPage: React.FC = () => {
+interface EventReplayPageProps {
+  readonly session: AuthSessionState | null;
+  readonly onRequireSignIn: (reason: string) => void;
+}
+
+export const EventReplayPage: React.FC<EventReplayPageProps> = ({
+  session,
+  onRequireSignIn,
+}) => {
+  const isAuthenticated = session !== null;
   const [bundle, setBundle] = useState<SignedReplayBundle | null>(null);
   const [cursor, setCursor] = useState(0);
   const [verification, setVerification] = useState<{
@@ -16,6 +25,10 @@ export const EventReplayPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const loadReplay = async () => {
+    if (!isAuthenticated) {
+      onRequireSignIn('Sign in to inspect signed deterministic replay bundles.');
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
@@ -31,10 +44,21 @@ export const EventReplayPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setBundle(null);
+      setCursor(0);
+      setVerification(null);
+      setError(null);
+      return;
+    }
     void loadReplay();
-  }, []);
+  }, [isAuthenticated]);
 
   const handleVerify = async () => {
+    if (!isAuthenticated) {
+      onRequireSignIn('Sign in to verify HMAC-signed replay integrity.');
+      return;
+    }
     if (bundle === null) return;
     setError(null);
     setLoading(true);
@@ -69,7 +93,8 @@ export const EventReplayPage: React.FC = () => {
               type="button"
               className="btn btn-primary"
               onClick={() => void handleVerify()}
-              disabled={bundle === null || loading}
+              disabled={isAuthenticated && (bundle === null || loading)}
+              title={!isAuthenticated ? 'Sign in required' : undefined}
             >
               Verify HMAC & Bit-Identical Replay
             </button>
@@ -78,7 +103,23 @@ export const EventReplayPage: React.FC = () => {
 
         {error !== null && <div className="alert-banner" style={{ marginBottom: 10 }}>{error}</div>}
 
-        {bundle === null ? (
+        {!isAuthenticated ? (
+          <div className="alert-banner guest-lock-banner">
+            Signed event replay bundles include latent simulation frames and HMAC verification
+            envelopes, so replay inspection and verification require authentication.
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  onRequireSignIn('Sign in to inspect and verify HMAC-signed replay bundles.')
+                }
+              >
+                Sign In to Inspect Replay
+              </button>
+            </div>
+          </div>
+        ) : bundle === null ? (
           <div style={{ color: 'var(--text-secondary)' }}>No replay bundle recorded.</div>
         ) : (
           <div className="stack">

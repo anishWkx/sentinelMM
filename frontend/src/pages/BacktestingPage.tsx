@@ -12,7 +12,15 @@ const SCENARIOS = [
   'SPOOFING_PRESSURE',
 ];
 
-export const BacktestingPage: React.FC<{ readonly session: AuthSessionState }> = ({ session }) => {
+interface BacktestingPageProps {
+  readonly session: AuthSessionState | null;
+  readonly onRequireSignIn: (reason: string) => void;
+}
+
+export const BacktestingPage: React.FC<BacktestingPageProps> = ({
+  session,
+  onRequireSignIn,
+}) => {
   const [scenario, setScenario] = useState('INFORMED_FLOW');
   const [sampleSplit, setSampleSplit] = useState<'IN_SAMPLE' | 'OUT_OF_SAMPLE'>('OUT_OF_SAMPLE');
   const [stepsPerRun, setStepsPerRun] = useState(200);
@@ -20,13 +28,36 @@ export const BacktestingPage: React.FC<{ readonly session: AuthSessionState }> =
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canRun = session.permissions.includes('simulation:control');
+  const isGuest = session === null;
+  const canRun = session?.permissions.includes('simulation:control') ?? false;
 
   useEffect(() => {
-    void api.getLatestBenchmark().then((r) => setReport(r.report)).catch(() => {});
-  }, []);
+    let active = true;
+
+    // Clear data from the previous session immediately.
+    setReport(null);
+
+    void api
+      .getLatestBenchmark()
+      .then((r) => {
+        if (active) setReport(r.report);
+      })
+      .catch(() => {
+        if (active) setReport(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isGuest]);
 
   const handleRun = async () => {
+    if (isGuest) {
+      onRequireSignIn(
+        'Sign in with an Operator or Administrator account to run the multi-seed benchmark suite.',
+      );
+      return;
+    }
     setError(null);
     setRunning(true);
     try {
@@ -89,10 +120,16 @@ export const BacktestingPage: React.FC<{ readonly session: AuthSessionState }> =
           className="btn btn-primary"
           style={{ marginTop: 14 }}
           onClick={handleRun}
-          disabled={!canRun || running}
+          disabled={!isGuest && (!canRun || running)}
+          title={isGuest ? 'Sign in required' : undefined}
         >
           {running ? 'Running Multi-Seed Benchmark...' : 'Run Benchmark Suite'}
         </button>
+        {isGuest && report === null && (
+          <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-secondary)' }}>
+            No benchmark report has been recorded yet. Sign in to execute a new comparison suite.
+          </div>
+        )}
       </div>
 
       {report !== null && (
@@ -102,7 +139,9 @@ export const BacktestingPage: React.FC<{ readonly session: AuthSessionState }> =
               Measured Comparison ({report.scenario} · {report.sampleSplit})
             </h3>
             <span className="editorial-label">
-              Warmup={report.warmupRuns} · Seeds={report.seeds.join(', ')}
+              {report.warmupRuns !== undefined && report.seeds !== undefined
+                ? `Warmup=${report.warmupRuns} · Seeds=${report.seeds.join(', ')}`
+                : 'Aggregate Summary'}
             </span>
           </div>
           <div className="table-wrap">
@@ -139,8 +178,16 @@ export const BacktestingPage: React.FC<{ readonly session: AuthSessionState }> =
                     <td className="neg">{s.meanMaxDrawdownTickLots.toFixed(2)}</td>
                     <td className="neg">{s.meanAdverseSelectionCostTickLots.toFixed(2)}</td>
                     <td>{(s.meanFillRate * 100).toFixed(1)}%</td>
-                    <td>{Math.round(s.meanDecisionsPerSec).toLocaleString()} dec/s</td>
-                    <td>{s.meanP95LatencyMs.toFixed(3)} ms</td>
+                    <td>
+                      {s.meanDecisionsPerSec !== undefined
+                        ? `${Math.round(s.meanDecisionsPerSec).toLocaleString()} dec/s`
+                        : '—'}
+                    </td>
+                    <td>
+                      {s.meanP95LatencyMs !== undefined
+                        ? `${s.meanP95LatencyMs.toFixed(3)} ms`
+                        : '—'}
+                    </td>
                     <td className={s.allAccountingVerified ? 'pos' : 'neg'}>
                       {s.allAccountingVerified ? 'EXACT' : 'FAIL'}
                     </td>
