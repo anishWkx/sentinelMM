@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EditorialPageHeader } from '../components/EditorialPageHeader';
 import { api } from '../services/api';
 import type {
@@ -10,25 +10,46 @@ import type {
 
 interface SystemConfigPageProps {
   readonly state: EngineStatePayload;
-  readonly session: AuthSessionState;
+  readonly session: AuthSessionState | null;
   readonly onRefresh: () => void;
+  readonly onRequireSignIn: (reason: string) => void;
 }
 
 export const SystemConfigPage: React.FC<SystemConfigPageProps> = ({
   state,
   session,
   onRefresh,
+  onRequireSignIn,
 }) => {
-  const [strategyDraft, setStrategyDraft] = useState<StrategyConfig>(state.strategyConfig);
-  const [riskDraft, setRiskDraft] = useState<ProtectedRiskConfig>(state.riskConfig);
+  const [strategyDraft, setStrategyDraft] = useState<StrategyConfig | null>(
+    state.strategyConfig ?? null,
+  );
+  const [riskDraft, setRiskDraft] = useState<ProtectedRiskConfig | null>(
+    state.riskConfig ?? null,
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const canEditStrategy = session.permissions.includes('strategy:configure');
-  const canEditRisk = session.permissions.includes('risk:configure');
+  useEffect(() => {
+    setStrategyDraft(state.strategyConfig ?? null);
+  }, [state.strategyConfig]);
+
+  useEffect(() => {
+    setRiskDraft(state.riskConfig ?? null);
+  }, [state.riskConfig]);
+
+  const isGuest = session === null;
+  const canEditStrategy = session?.permissions.includes('strategy:configure') ?? false;
+  const canEditRisk = session?.permissions.includes('risk:configure') ?? false;
 
   const saveStrategy = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isGuest || strategyDraft === null) {
+      onRequireSignIn(
+        'Sign in with an Operator or Administrator account to modify strategy parameters.',
+      );
+      return;
+    }
     setError(null);
     setMessage(null);
     try {
@@ -42,6 +63,12 @@ export const SystemConfigPage: React.FC<SystemConfigPageProps> = ({
 
   const saveRisk = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isGuest || riskDraft === null) {
+      onRequireSignIn(
+        'Sign in with an Administrator account to modify protected risk limits.',
+      );
+      return;
+    }
     setError(null);
     setMessage(null);
     try {
@@ -64,6 +91,33 @@ export const SystemConfigPage: React.FC<SystemConfigPageProps> = ({
       {message !== null && <div className="badge badge-pos">{message}</div>}
 
       <div className="grid-2">
+        {strategyDraft === null ? (
+          <div className="panel">
+            <div className="panel-header">
+              <h3 className="panel-title">Strategy Quoting Parameters</h3>
+              <span className="badge badge-guest">SIGN IN REQUIRED</span>
+            </div>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+              Active strategy ID:{' '}
+              <span className="tabular champagne-accent">
+                {state.strategySummary?.strategyId ?? 'sentinel-mm-v1'}
+              </span>
+              . Detailed spread, skew, volatility, and toxicity parameters are hidden in public
+              demo mode.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                onRequireSignIn(
+                  'Sign in to inspect or modify strategy quoting parameters.',
+                )
+              }
+            >
+              Sign In to View Strategy Config
+            </button>
+          </div>
+        ) : (
         <form className="panel" onSubmit={saveStrategy}>
           <div className="panel-header">
             <h3 className="panel-title">Strategy Quoting Parameters</h3>
@@ -162,12 +216,37 @@ export const SystemConfigPage: React.FC<SystemConfigPageProps> = ({
             type="submit"
             className="btn btn-primary"
             style={{ marginTop: 14 }}
-            disabled={!canEditStrategy}
+            disabled={!isGuest && !canEditStrategy}
+            title={isGuest ? 'Sign in required' : undefined}
           >
             Save Strategy Parameters
           </button>
         </form>
+        )}
 
+        {riskDraft === null ? (
+          <div className="panel">
+            <div className="panel-header">
+              <h3 className="panel-title">Protected Risk Guardian Limits</h3>
+              <span className="badge badge-guest">SIGN IN REQUIRED</span>
+            </div>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+              Protected operational risk thresholds (inventory, notional, session loss, drawdown,
+              order rate, and staleness limits) are not exposed to unauthenticated visitors.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                onRequireSignIn(
+                  'Sign in with an Administrator account to manage protected risk limits.',
+                )
+              }
+            >
+              Sign In to View Risk Limits
+            </button>
+          </div>
+        ) : (
         <form className="panel" onSubmit={saveRisk}>
           <div className="panel-header">
             <h3 className="panel-title">Protected Risk Guardian Limits</h3>
@@ -253,11 +332,13 @@ export const SystemConfigPage: React.FC<SystemConfigPageProps> = ({
             type="submit"
             className="btn btn-danger"
             style={{ marginTop: 14 }}
-            disabled={!canEditRisk}
+            disabled={!isGuest && !canEditRisk}
+            title={isGuest ? 'Sign in required' : undefined}
           >
             Update Protected Risk Limits
           </button>
         </form>
+        )}
       </div>
     </div>
   );

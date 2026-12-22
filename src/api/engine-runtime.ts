@@ -32,7 +32,21 @@ import {
   type ReplayVerificationReport,
   type SimulationResult,
 } from '../simulation/simulator';
-import { KILL_SWITCH_RESET_CONFIRMATION, RiskGuardian } from '../risk';
+import {
+  KILL_SWITCH_RESET_CONFIRMATION,
+  RiskGuardian,
+} from '../risk';
+import {
+  serializePublicBenchmarkReport,
+  serializePublicDecisionsPayload,
+  serializePublicOrdersPayload,
+  serializePublicOverviewPayload,
+  type PublicBenchmarkReport,
+  type PublicDecisionView,
+  type PublicEngineStatePayload,
+  type PublicOrderView,
+} from './public-serializers';
+import type { FillRateMetrics } from '../metrics/fill-rate';
 
 export type SimulationRunStatus = 'STOPPED' | 'RUNNING' | 'COMPLETED';
 
@@ -139,6 +153,38 @@ export class EngineRuntime {
       result: resultView,
       liveStepCursor: this.liveStepCursor,
     };
+  }
+
+  /**
+   * Explicitly allowlisted read-only overview payload safe for unauthenticated
+   * public demo visitors. Never forwards raw StrategyConfig, ProtectedRiskConfig,
+   * OrderRecord, DecisionTrace, KillSwitchSnapshot, or RiskGuardianStatus objects.
+   */
+  public toPublicOverviewPayload(payload: EngineStatePayload): PublicEngineStatePayload {
+    return serializePublicOverviewPayload(payload);
+  }
+
+  public getPublicOverviewPayload(): PublicEngineStatePayload {
+    return serializePublicOverviewPayload(this.getOverviewPayload());
+  }
+
+  public getPublicOrdersPayload(): {
+    readonly orders: readonly PublicOrderView[];
+    readonly fillMetrics: FillRateMetrics;
+  } {
+    const full = this.latestResult;
+    return serializePublicOrdersPayload(full.orders, full.fillMetrics);
+  }
+
+  public getPublicDecisionsPayload(): {
+    readonly decisions: readonly PublicDecisionView[];
+  } {
+    const full = this.latestResult;
+    return serializePublicDecisionsPayload(full.recentDecisions);
+  }
+
+  public getPublicLatestBenchmark(): PublicBenchmarkReport | null {
+    return serializePublicBenchmarkReport(this.latestBenchmark);
   }
 
   public getFullLatestResult(): SimulationResult {

@@ -27,7 +27,11 @@ export const MarketOverviewPage: React.FC<{ readonly state: EngineStatePayload }
       <EditorialPageHeader
         eyebrow="Market Command Center"
         title="Market Overview & Telemetry"
-        subtitle={`Scenario: ${result.config.scenario} · Strategy: ${result.config.strategy} · Deterministic Seed ${result.config.seed}`}
+        subtitle={
+          result.config.seed !== undefined
+            ? `Scenario: ${result.config.scenario} · Strategy: ${result.config.strategy} · Deterministic Seed ${result.config.seed}`
+            : `Scenario: ${result.config.scenario} · Strategy: ${result.config.strategy} · Public Read-Only Simulation`
+        }
         rightBadge={
           <span className={`badge ${result.accountingVerified ? 'badge-pos' : 'badge-neg'}`}>
             Ledger Identity: {result.accountingVerified ? 'EXACT RECONCILIATION' : 'MISMATCH'}
@@ -64,7 +68,11 @@ export const MarketOverviewPage: React.FC<{ readonly state: EngineStatePayload }
           <div className="hero-number" style={{ fontSize: 21 }}>
             {inv}
           </div>
-          <div className="hero-sub">Limit ±{state.riskConfig.maxInventoryLots} lots</div>
+          <div className="hero-sub">
+            {state.riskConfig !== undefined
+              ? `Limit ±${state.riskConfig.maxInventoryLots} lots`
+              : 'Simulated net position'}
+          </div>
         </div>
 
         <div className="hero-cell">

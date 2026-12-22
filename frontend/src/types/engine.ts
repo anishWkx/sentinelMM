@@ -14,13 +14,13 @@ export interface AuthSessionState {
 export interface InstrumentSpec {
   symbol: string;
   tickSize: number;
-  lotSize: number;
-  priceDecimals: number;
-  qtyDecimals: number;
-  makerFeeBps: number;
-  takerFeeBps: number;
-  maxPriceTicks: number;
-  maxQtyLots: number;
+  lotSize?: number;
+  priceDecimals?: number;
+  qtyDecimals?: number;
+  makerFeeBps?: number;
+  takerFeeBps?: number;
+  maxPriceTicks?: number;
+  maxQtyLots?: number;
 }
 
 export interface StrategyConfig {
@@ -70,7 +70,7 @@ export interface OrderBookSnapshot {
 export interface MarketStateSnapshot {
   symbol: string;
   timestamp: number;
-  sequence: number;
+  sequence?: number;
   freshness: 'FRESH' | 'STALE' | 'DISCONNECTED' | 'INVALID';
   bookHealth: string;
   bestBidTicks: number | null;
@@ -88,9 +88,9 @@ export interface MarketStateSnapshot {
   tradeIntensityPerSecond: number;
   normalizedTradeFlow: number;
   volatilityTicks: number;
-  varianceTicksSq: number;
+  varianceTicksSq?: number;
   volatilityRatio: number;
-  volatilityWarmedUp: boolean;
+  volatilityWarmedUp?: boolean;
   momentumTicks: number;
   toxicityScore: number;
   toxicityState: 'NORMAL' | 'CAUTION' | 'DEFENSIVE';
@@ -100,21 +100,21 @@ export interface MarketStateSnapshot {
 
 export interface EquityPoint {
   step: number;
-  timestamp: number;
+  timestamp?: number;
   midPriceTicks: number | null;
   inventoryLots: number;
-  realizedPnlLedgerUnits: number;
-  unrealizedPnlLedgerUnits: number;
-  feesLedgerUnits: number;
+  realizedPnlLedgerUnits?: number;
+  unrealizedPnlLedgerUnits?: number;
+  feesLedgerUnits?: number;
   netPnlLedgerUnits: number;
   equityLedgerUnits: number;
 }
 
 export interface DecisionTrace {
   decisionId: string;
-  timestamp: number;
-  sequence: number;
-  strategyId: string;
+  timestamp?: number;
+  sequence?: number;
+  strategyId?: string;
   bookHealth: string;
   midPriceTicks: number | null;
   micropriceTicks: number | null;
@@ -134,14 +134,14 @@ export interface DecisionTrace {
   suppressed: boolean;
   action: string;
   reason: string;
-  riskOutcomes: Array<{ approved: boolean; reasons: string[]; reservationId?: string }>;
+  riskOutcomes: Array<{ approved: boolean; reasons?: string[]; reservationId?: string }>;
 }
 
 export interface OrderRecord {
   orderId: string;
-  clientOrderId: string;
-  ownerId: string;
-  symbol: string;
+  clientOrderId?: string;
+  ownerId?: string;
+  symbol?: string;
   side: 'BID' | 'ASK';
   orderType: string;
   timeInForce: string;
@@ -150,20 +150,20 @@ export interface OrderRecord {
   filledQty: number;
   remainingQty: number;
   status: 'PENDING_NEW' | 'OPEN' | 'PARTIAL' | 'FILLED' | 'CANCELLED' | 'REJECTED';
-  createdAt: number;
-  updatedAt: number;
-  sequence: number;
+  createdAt?: number;
+  updatedAt?: number;
+  sequence?: number;
   decisionId?: string;
 }
 
 export interface KillSwitchSnapshot {
   active: boolean;
   reason: string | null;
-  activatedAt: number | null;
-  activatedBy: string | null;
-  resetAt: number | null;
-  resetBy: string | null;
-  activationCount: number;
+  activatedAt?: number | null;
+  activatedBy?: string | null;
+  resetAt?: number | null;
+  resetBy?: string | null;
+  activationCount?: number;
 }
 
 export interface SimulationResult {
@@ -171,14 +171,14 @@ export interface SimulationResult {
   config: {
     scenario: string;
     strategy: string;
-    seed: number | string;
+    seed?: number | string;
     steps: number;
-    stepIntervalMs: number;
-    volatilityScale: number;
-    liquidityScale: number;
-    adversaryIntensity: number;
-    directionalDriftTicks: number;
-    softMaxInventoryLots: number;
+    stepIntervalMs?: number;
+    volatilityScale?: number;
+    liquidityScale?: number;
+    adversaryIntensity?: number;
+    directionalDriftTicks?: number;
+    softMaxInventoryLots?: number;
   };
   instrument: InstrumentSpec;
   pnl: {
@@ -229,7 +229,7 @@ export interface SimulationResult {
     p50Ms: number;
     p95Ms: number;
     p99Ms: number;
-    totalWallTimeMs: number;
+    totalWallTimeMs?: number;
     eventsPerSecond: number;
     decisionsPerSecond: number;
   };
@@ -237,15 +237,16 @@ export interface SimulationResult {
     healthy: boolean;
     executionConsistent: boolean;
     killSwitch: KillSwitchSnapshot;
-    protectedConfig: ProtectedRiskConfig;
-    activeReservationsCount: number;
+    protectedConfig?: ProtectedRiskConfig;
+    activeReservationsCount?: number;
     uncertainReservationsCount?: number;
     reservedBidLots: number;
     reservedAskLots: number;
-    peakEquityLedgerUnits: number;
+    peakEquityLedgerUnits?: number;
     totalApproved: number;
     totalRejected: number;
-    recentRejections: Array<{ timestamp: number; reasons: string[] }>;
+    rejectionCount?: number;
+    recentRejections?: Array<{ timestamp: number; reasons: string[] }>;
   };
   accountingVerified: boolean;
   integrityEventsRejected: number;
@@ -257,23 +258,26 @@ export interface SimulationResult {
 }
 
 export interface EngineStatePayload {
+  visibility?: 'PUBLIC' | 'AUTHENTICATED';
   mode: 'SIMULATION';
   runStatus: 'STOPPED' | 'RUNNING' | 'COMPLETED';
-  activeSimulationsCount: number;
+  activeSimulationsCount?: number;
   instrument: InstrumentSpec;
-  strategyConfig: StrategyConfig;
-  riskConfig: ProtectedRiskConfig;
+  strategySummary?: { strategyId: string };
+  strategyConfig?: StrategyConfig;
+  riskConfig?: ProtectedRiskConfig;
   killSwitch: KillSwitchSnapshot;
   result: SimulationResult;
-  liveStepCursor: number;
+  liveStepCursor?: number;
 }
 
 export interface BenchmarkComparisonReport {
+  visibility?: 'PUBLIC' | 'AUTHENTICATED';
   scenario: string;
   sampleSplit: 'IN_SAMPLE' | 'OUT_OF_SAMPLE';
-  seeds: number[];
-  stepsPerRun: number;
-  warmupRuns: number;
+  seeds?: number[];
+  stepsPerRun?: number;
+  warmupRuns?: number;
   strategies: Array<{
     strategy: string;
     sampleSize: number;
@@ -283,8 +287,8 @@ export interface BenchmarkComparisonReport {
     meanMaxDrawdownTickLots: number;
     meanFillRate: number;
     meanAdverseSelectionCostTickLots: number;
-    meanDecisionsPerSec: number;
-    meanP95LatencyMs: number;
+    meanDecisionsPerSec?: number;
+    meanP95LatencyMs?: number;
     allAccountingVerified: boolean;
   }>;
 }
