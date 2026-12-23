@@ -2,6 +2,8 @@
 
 **SentinelMM** is a deterministic, risk-gated market-making engine and quantitative workstation built with strict TypeScript, Node.js, Express, Socket.IO, React, Vite, and Three.js.
 
+**[🚀 Live Demo](https://sentinelmm-yubi.onrender.com)** · **[API Health](https://sentinelmm-yubi.onrender.com/api/health)** · **[GitHub Repository](https://github.com/anishWkx/sentinelMM)**
+
 ## Key Capabilities
 
 - **Exact Financial Precision:** Integer `PriceTicks`, `QtyLots`, and `LedgerUnits` (`1 tick-lot = 10,000` units), BigInt overflow protection, and exact FIFO lot reconciliation.
@@ -13,13 +15,7 @@
 
 ## Public Reviewer Demo
 
-**Live Application:** https://sentinelmm-yubi.onrender.com
-
-**Health Check:** https://sentinelmm-yubi.onrender.com/api/health
-
-The application is publicly hosted on Render. Evaluators can access it directly through a modern web browser.
-
-No local installation, GitHub authentication, or Render account is required.
+The application is publicly hosted on Render with a read-only guest experience. Evaluators can open the live demo directly in a modern web browser; no account or local installation is required for guest access.
 
 ### Reviewer Access
 
@@ -27,7 +23,7 @@ No local installation, GitHub authentication, or Render account is required.
 |---|---|
 | Username | `reviewer` |
 | Role | Viewer (read-only) |
-| Password | 3fe0affede55b24d0fa450a25a7d1dc68189dc096d59fd0b |
+| Password | Shared privately with evaluators |
 
 The dedicated Viewer account allows evaluators to inspect the workstation and available analytics without administrative or trading-control permissions.
 
@@ -133,7 +129,6 @@ npm run sim:benchmark
 - [Testing Matrix](docs/TESTING.md)
 - [Empirical Benchmarks](docs/BENCHMARKS.md)
 - [Engineering Audit](docs/ENGINEERING_AUDIT.md)
-- [Assignment Submission](SUBMISSION.md)
 
 ## Known Limitations & Verification Scope
 
